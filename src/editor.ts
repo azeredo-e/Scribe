@@ -4,18 +4,20 @@ import {
   crosshairCursor, drawSelection, dropCursor, gutter, GutterMarker, highlightActiveLine, highlightActiveLineGutter,
   highlightSpecialChars, keymap, lineNumbers, rectangularSelection, tooltips,
 } from "@codemirror/view";
-import { Compartment, EditorState, Extension, Prec } from "@codemirror/state";
+import { Compartment, EditorSelection, EditorState, Extension, Prec } from "@codemirror/state";
 import {
-  bracketMatching, defaultHighlightStyle, foldGutter, foldKeymap, HighlightStyle, indentOnInput, StreamLanguage,
+  bracketMatching, defaultHighlightStyle, foldGutter, foldKeymap, HighlightStyle, indentOnInput, indentUnit, StreamLanguage,
   syntaxHighlighting,
 } from "@codemirror/language";
-import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, indentLess, indentMore } from "@codemirror/commands";
 import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
 import { lintKeymap } from "@codemirror/lint";
 import { vim, Vim } from "@replit/codemirror-vim";
 import { stex } from "@codemirror/legacy-modes/mode/stex";
 import { python } from "@codemirror/lang-python";
-import { autocompletion, closeBrackets, closeBracketsKeymap, Completion, CompletionContext, completionKeymap } from "@codemirror/autocomplete";
+import {
+  acceptCompletion, autocompletion, closeBrackets, closeBracketsKeymap, Completion, CompletionContext, completionKeymap,
+} from "@codemirror/autocomplete";
 import { tags as t } from "@lezer/highlight";
 import { compile, compileSoon, saveFile } from "./build";
 import { $, current, setDirty } from "./core";
@@ -205,6 +207,26 @@ Vim.defineEx("wq", "wq", async () => {
   if (current) closeTab(current);
 });
 
+const INDENT = "    ";
+
+// Tab inserts four spaces, or indents the selected lines; the editor keeps the key, so focus
+// never jumps to the app's buttons. Lowest, so completions, snippets and AI suggestions go first.
+const tabKeys = Prec.lowest(keymap.of([
+  {
+    key: "Tab",
+    run: (view) => {
+      const { state } = view;
+      if (state.selection.ranges.some((r) => !r.empty)) return indentMore(view);
+      view.dispatch(state.update(state.changeByRange((r) => ({
+        changes: { from: r.from, insert: INDENT },
+        range: EditorSelection.cursor(r.from + INDENT.length),
+      })), { scrollIntoView: true, userEvent: "input" }));
+      return true;
+    },
+    shift: indentLess,
+  },
+]));
+
 // codemirror's basicSetup without its line-number gutter, which numbersConf supplies instead.
 const baseSetup: Extension = [
   highlightActiveLineGutter(),
@@ -220,6 +242,7 @@ const baseSetup: Extension = [
   bracketMatching(),
   closeBrackets(),
   autocompletion(),
+  indentUnit.of(INDENT),
   rectangularSelection(),
   crosshairCursor(),
   highlightActiveLine(),
@@ -227,7 +250,9 @@ const baseSetup: Extension = [
   keymap.of([
     ...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap,
     ...lintKeymap,
+    { key: "Tab", run: acceptCompletion }, // Tab takes the highlighted completion, like Enter
   ]),
+  tabKeys,
 ];
 
 /** Effects that bring an editor state in line with the current preferences. */
