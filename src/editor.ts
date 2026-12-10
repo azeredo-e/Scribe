@@ -31,6 +31,7 @@ import { displayValue, index, scanLabels } from "./texindex";
 import { focusChanged } from "./focus";
 import { snippetCompletions, snippetTab } from "./snippets";
 import { texAssist } from "./texassist";
+import { texFolding } from "./texfold";
 import { aiSuggestions } from "./aicomplete";
 import { trackExtension } from "./track";
 import { tikzChanged } from "./tikz";
@@ -415,6 +416,7 @@ export function createEditorState(doc: string, path: string, hooks: EditorHooks 
       mathPreview(path),
       texAssist(path),
       texFormatting(path),
+      texFolding(path),
       aiSuggestions(path),
       trackExtension(path),
       notesExtension(path),
