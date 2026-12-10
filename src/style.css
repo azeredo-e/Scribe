@@ -405,6 +405,26 @@ body.fullscreen #titlebar, body:not(.mac) #titlebar { padding-left: 8px; }
 .palette-note { padding: 8px 8px 4px; font-size: 12px; color: var(--muted); }
 .palette-note.err { color: var(--err); }
 
+/* Mac, with the menus in the system menu bar: no second row; its buttons sit in the PDF's toolbar */
+body.native-menu #app { grid-template-rows: 36px minmax(0, 1fr) 24px; }
+body.native-menu #toolbar { display: none; }
+body.native-menu #titlebar { border-bottom: 1px solid var(--border); }
+.tb-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+#pdf-bar .tb-actions { margin-left: 4px; padding-left: 8px; border-left: 1px solid var(--border); }
+#pdf-bar .tb-actions .btn { height: 24px; font-size: 12px; }
+/* room is short beside the PDF: Run notebooks becomes its icon */
+#btn-run svg { display: none; }
+#pdf-bar #btn-run svg { display: block; }
+#pdf-bar #btn-run { padding: 0 6px; }
+#pdf-bar #btn-run .btn-label { display: none; }
+#pdf-find-count:empty { display: none; }
+/* in a narrow PDF pane the zoom steps go (View > Zoom still has them); the level stays */
+#pdf-pane { container-type: inline-size; }
+@container (max-width: 520px) {
+  #pdf-bar:has(.tb-actions) .pdf-zoom .icon-btn { display: none; }
+}
+:root[data-focus] .tb-actions { display: none; }
+
 #toolbar {
   display: flex;
   align-items: center;
@@ -1787,6 +1807,11 @@ body.dragging-file #files * { cursor: grabbing; }
   background: var(--desk);
 }
 
+/* With no PDF yet the bar keeps only the moved toolbar buttons, or goes */
+#pdf-bar.empty > :not(.tb-actions) { display: none; }
+#pdf-bar.empty .tb-actions { margin-left: auto; }
+#pdf-bar.empty:not(:has(.tb-actions)) { display: none; }
+
 #pdf-bar {
   display: flex;
   align-items: center;
@@ -1824,7 +1849,7 @@ body.dragging-file #files * { cursor: grabbing; }
 }
 #pdf-logfile .log-error { color: var(--err); }
 #pdf-logfile .log-warning { color: var(--accent); }
-#pdf-find { flex: 1; min-width: 60px; max-width: 220px; height: 24px; margin-left: auto; font-size: 12px; }
+#pdf-find { flex: 1; min-width: 48px; max-width: 220px; height: 24px; margin-left: auto; font-size: 12px; }
 #pdf-find-count { flex-shrink: 0; min-width: 7ch; font-variant-numeric: tabular-nums; }
 .pdf-zoom { display: flex; align-items: center; flex-shrink: 0; }
 .pdf-zoom .icon-btn { width: 24px; height: 24px; }

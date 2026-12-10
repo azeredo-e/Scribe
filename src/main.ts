@@ -9,7 +9,8 @@ import { readText } from "@tauri-apps/plugin-clipboard-manager";
 import { openPath, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { allCommands, formatKeys, installKeybindings, isEnabled, register, runCommand } from "./commands";
 import { COMMAND_ICONS, ICONS } from "./icons";
-import { createMenubar, MenuEntry, openContextMenu } from "./menubar";
+import { createMenubar, type Menu, MenuEntry, openContextMenu } from "./menubar";
+import { installNativeMenu } from "./nativemenu";
 import { closePalette, openPalette } from "./palette";
 import { compile, runNotebook, saveFile } from "./build";
 import { getVersion } from "@tauri-apps/api/app";
@@ -356,7 +357,7 @@ const MENU_ICON = {
   zoom: menuIcon('<circle cx="7" cy="7" r="4.25"/><path d="M10.25 10.25L13.5 13.5M5.5 7h3M7 5.5v3"/>'),
 };
 
-createMenubar($("menubar"), [
+const MENUS: Menu[] = [
   {
     title: "File",
     icon: MENU_ICON.file,
@@ -429,7 +430,31 @@ createMenubar($("menubar"), [
     entries: ["file.newNote", "file.todaysNote", "file.quickNote", "file.notePdf", "-", "file.review", "file.anki"],
   },
   { title: "Help", icon: MENU_ICON.help, entries: ["help.shortcuts", "help.tour", "-", "help.whatsnew", "help.updates", "help.about"] },
-]);
+];
+
+// A Mac app keeps its menus in the menu bar at the top of the screen; elsewhere they sit in the window.
+// With the menus gone from the window, the second row goes and its buttons join the PDF's toolbar;
+// while the preview is hidden they wait in the title bar instead.
+if (isMac && "__TAURI_INTERNALS__" in window) {
+  const toolbar = $("toolbar");
+  const actions = document.createElement("span");
+  actions.className = "tb-actions";
+  actions.append(...[...toolbar.children].filter((el) => el.id !== "menubar" && !el.classList.contains("tb-spacer")));
+  const layoutEl = $("layout");
+  const placeActions = () => (layoutEl.classList.contains("no-preview") ? $("titlebar") : $("pdf-bar")).append(actions);
+  placeActions();
+  new MutationObserver(placeActions).observe(layoutEl, { attributes: true, attributeFilter: ["class"] });
+  document.body.classList.add("native-menu");
+  installNativeMenu(MENUS).catch((e) => {
+    console.error("Mac menu bar failed; using the in-window menus", e);
+    toolbar.append(...actions.children);
+    actions.remove();
+    document.body.classList.remove("native-menu");
+    createMenubar($("menubar"), MENUS);
+  });
+} else {
+  createMenubar($("menubar"), MENUS);
+}
 
 // ---------- wire up ----------
 $("btn-open").onclick = openFolder;

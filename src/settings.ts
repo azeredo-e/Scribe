@@ -192,5 +192,11 @@ $("setting-compile-on-type").addEventListener("change", (e) => {
 export function toggleSettings(show?: boolean) {
   const pop = $("settings-popover");
   pop.hidden = show === undefined ? !pop.hidden : !show;
+  // just under the button, wherever the window has put it
+  const below = $("btn-settings").getBoundingClientRect().bottom;
+  if (below > 0) {
+    pop.style.top = `${below + 6}px`;
+    pop.style.maxHeight = `calc(100vh - ${below + 6}px)`;
+  }
   $("btn-settings").setAttribute("aria-expanded", String(!pop.hidden));
 }

@@ -38,7 +38,7 @@ export function resetPdf() {
   pdfJob++;
   zoom = 1;
   matches = [];
-  bar.hidden = true;
+  bar.classList.add("empty");
   gotoBtn.hidden = true;
   box.classList.remove("rescaling");
   box.style.width = "";
@@ -102,7 +102,7 @@ export async function renderPdf(rel: string) {
   box.replaceChildren(frag);
   box.classList.remove("rescaling");
   scroller.scrollTop = at * scroller.scrollHeight;
-  bar.hidden = false;
+  bar.classList.remove("empty");
   $("pdf-zoom-label").textContent = `${Math.round(zoom * 100)}%`;
   updatePageLabel();
   if (logShown) await loadLogFile(); // a new compile wrote a new log
