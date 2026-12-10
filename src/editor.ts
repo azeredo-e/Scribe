@@ -32,6 +32,7 @@ import { focusChanged } from "./focus";
 import { snippetCompletions, snippetTab } from "./snippets";
 import { texAssist } from "./texassist";
 import { texFolding } from "./texfold";
+import { wrapIndent } from "./wrapindent";
 import { aiSuggestions } from "./aicomplete";
 import { trackExtension } from "./track";
 import { tikzChanged } from "./tikz";
@@ -423,6 +424,7 @@ export function createEditorState(doc: string, path: string, hooks: EditorHooks 
       EditorView.editorAttributes.of({ "data-path": path }), // lets helpers know what kind of file this is
       themeConf.of(editorTheme(editorPrefs.dark)),
       EditorView.lineWrapping,
+      isNote(path) ? [] : wrapIndent, // notes style their own quote and code lines
       // Above the default keymap, whose Mod-Enter would insert a blank line instead.
       Prec.highest(keymap.of([
         { key: "Mod-s", preventDefault: true, run: () => (hooks.onSave(), true) },
