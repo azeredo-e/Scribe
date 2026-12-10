@@ -1803,7 +1803,27 @@ body.dragging-file #files * { cursor: grabbing; }
 }
 
 #pdf-page-label { flex-shrink: 0; font-variant-numeric: tabular-nums; }
-#pdf-download { flex-shrink: 0; width: 24px; height: 24px; margin-left: -2px; }
+#pdf-log, #pdf-download { flex-shrink: 0; width: 24px; height: 24px; margin-left: -2px; }
+#pdf-log[aria-pressed="true"] { background: var(--active); color: var(--accent); }
+
+/* the TeX log in place of the pages; the PDF-only controls step aside meanwhile */
+#pdf-pane.showing-log :is(#pdf-scroll, #pdf-find, #pdf-find-count, .pdf-zoom, #pdf-goto) { display: none; }
+#pdf-logfile {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  font: 12px/1.6 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  background: var(--bg);
+  user-select: text;
+  -webkit-user-select: text;
+}
+#pdf-logfile .log-error { color: var(--err); }
+#pdf-logfile .log-warning { color: var(--accent); }
 #pdf-find { flex: 1; min-width: 60px; max-width: 220px; height: 24px; margin-left: auto; font-size: 12px; }
 #pdf-find-count { flex-shrink: 0; min-width: 7ch; font-variant-numeric: tabular-nums; }
 .pdf-zoom { display: flex; align-items: center; flex-shrink: 0; }

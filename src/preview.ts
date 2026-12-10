@@ -43,6 +43,7 @@ export function resetPdf() {
   box.classList.remove("rescaling");
   box.style.width = "";
   box.replaceChildren(pdfEmpty.cloneNode(true));
+  showLogFile(false);
 }
 
 export async function renderPdf(rel: string) {
@@ -104,8 +105,52 @@ export async function renderPdf(rel: string) {
   bar.hidden = false;
   $("pdf-zoom-label").textContent = `${Math.round(zoom * 100)}%`;
   updatePageLabel();
+  if (logShown) await loadLogFile(); // a new compile wrote a new log
   if ($<HTMLInputElement>("pdf-find").value.trim()) await findInPdf(false);
 }
+
+// ---------- the TeX log, shown in place of the PDF ----------
+const logBtn = $("pdf-log");
+const logView = $("pdf-logfile");
+let logShown = false;
+
+/** Fill the view with the .log file TeX wrote beside the PDF, opened at its end, where errors are. */
+async function loadLogFile() {
+  if (!root || !lastPdf) return;
+  const rel = lastPdf.replace(/\.pdf$/, ".log");
+  // Read as bytes: a log needn't be valid UTF-8.
+  const bytes = await invoke<ArrayBuffer>("read_binary", { root, rel }).catch(() => null);
+  if (!bytes) {
+    logView.textContent = `There is no ${baseName(rel)} beside the PDF yet. Compile to write one.`;
+    return;
+  }
+  const lines = new TextDecoder().decode(bytes).split("\n");
+  const frag = document.createDocumentFragment();
+  for (const line of lines) {
+    const kind = line.startsWith("!") || /^\S+:\d+: /.test(line) ? "log-error" : /Warning/.test(line) ? "log-warning" : "";
+    if (kind) {
+      const span = document.createElement("span");
+      span.className = kind;
+      span.textContent = line + "\n";
+      frag.append(span);
+    } else {
+      frag.append(line + "\n");
+    }
+  }
+  logView.replaceChildren(frag);
+  logView.scrollTop = logView.scrollHeight;
+}
+
+/** Swap the pages for the log, or back. */
+export async function showLogFile(on = !logShown) {
+  logShown = on && hasPdf();
+  logBtn.setAttribute("aria-pressed", String(logShown));
+  logView.hidden = !logShown;
+  $("pdf-pane").classList.toggle("showing-log", logShown);
+  if (logShown) await loadLogFile();
+}
+
+logBtn.onclick = () => showLogFile();
 
 // Re-rasterise at the new width once resizing settles; CSS scales the canvases meanwhile.
 let pdfResizeTimer: number | null = null;

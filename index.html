@@ -179,6 +179,7 @@
       <section id="pdf-pane">
         <div id="pdf-bar" hidden>
           <span id="pdf-page-label"></span>
+          <button id="pdf-log" class="icon-btn" title="Show compilation logs" aria-label="Show compilation logs" aria-pressed="false"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.75" y="2.75" width="10.5" height="10.5" rx="1.5"/><path d="M5.25 6h5.5M5.25 8.25h5.5M5.25 10.5h3"/></svg></button>
           <button id="pdf-download" class="icon-btn" title="Save a copy of the PDF" aria-label="Save a copy of the PDF"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.75v7.5M5 7.25l3 3 3-3"/><path d="M2.75 10.5v1.75a1 1 0 001 1h8.5a1 1 0 001-1V10.5"/></svg></button>
           <input id="pdf-find" type="text" placeholder="Find in PDF" aria-label="Find in PDF" spellcheck="false" autocomplete="off" />
           <span id="pdf-find-count" aria-live="polite"></span>
@@ -205,6 +206,7 @@
           </div>
         </div>
         </div>
+        <pre id="pdf-logfile" hidden></pre>
       </section>
     </main>
     <footer id="statusbar">

@@ -1,7 +1,7 @@
 // The main CodeMirror editor: theme, highlighting and LaTeX completion.
 import { EditorView } from "codemirror";
 import {
-  crosshairCursor, drawSelection, dropCursor, gutter, GutterMarker, highlightActiveLine, highlightActiveLineGutter,
+  BlockInfo, crosshairCursor, drawSelection, dropCursor, gutter, GutterMarker, highlightActiveLine, highlightActiveLineGutter,
   highlightSpecialChars, keymap, lineNumbers, rectangularSelection, tooltips,
 } from "@codemirror/view";
 import { Compartment, EditorSelection, EditorState, Extension, Prec } from "@codemirror/state";
@@ -178,6 +178,16 @@ class NumberMarker extends GutterMarker {
   toDOM() { return document.createTextNode(this.text); }
 }
 
+// A click on a line number selects that whole line, its line break included, as in VS Code.
+const selectLineOnClick = {
+  mousedown(view: EditorView, line: BlockInfo) {
+    const end = Math.min(line.to + 1, view.state.doc.length);
+    view.dispatch({ selection: { anchor: line.from, head: end }, userEvent: "select.pointer" });
+    view.focus();
+    return true;
+  },
+};
+
 // Vim-style relative numbers: the cursor's line shows its real number, every other line its
 // distance from the cursor, so `5j` and `3k` can be read straight off the gutter.
 const relativeNumbers = gutter({
@@ -190,10 +200,11 @@ const relativeNumbers = gutter({
   lineMarkerChange: (update) => update.selectionSet || update.docChanged,
   initialSpacer: (target) => new NumberMarker("0".repeat(String(target.state.doc.lines).length)),
   updateSpacer: (_spacer, update) => new NumberMarker("0".repeat(String(update.state.doc.lines).length)),
+  domEventHandlers: selectLineOnClick,
 });
 
 export function numberGutter(style: LineNumberStyle): Extension {
-  return style === "relative" ? relativeNumbers : style === "absolute" ? lineNumbers() : [];
+  return style === "relative" ? relativeNumbers : style === "absolute" ? lineNumbers({ domEventHandlers: selectLineOnClick }) : [];
 }
 
 /** Vim keys. The mode is shown in the app's status bar, so Vim's own mode line stays off. */
@@ -346,6 +357,35 @@ export function completionFor(path: string): Extension {
   return autocompletion();
 }
 
+/** Wraps every selected range in `\command{...}`, keeping the wrapped text selected. */
+function wrapIn(command: string) {
+  return (view: EditorView) => {
+    const { state } = view;
+    // Vim has its own uses for these keys; with nothing selected they keep their usual jobs.
+    if (editorPrefs.vim || state.selection.ranges.every((r) => r.empty)) return false;
+    const open = `\\${command}{`;
+    view.dispatch(state.update(state.changeByRange((r) => {
+      if (r.empty) return { range: r };
+      return {
+        changes: [{ from: r.from, insert: open }, { from: r.to, insert: "}" }],
+        range: EditorSelection.range(r.from + open.length, r.to + open.length),
+      };
+    }), { scrollIntoView: true, userEvent: "input" }));
+    return true;
+  };
+}
+
+/** Italic and bold in LaTeX files: ⌃I and ⌃B on a Mac, so ⌘B stays Toggle Sidebar; Ctrl+I and
+ *  Ctrl+B elsewhere, where Ctrl is the ⌘ key. */
+function texFormatting(path: string): Extension {
+  if (!path.endsWith(".tex")) return [];
+  // above the default keymap, whose ⌃B moves left on a Mac and whose Ctrl+I selects the syntax node
+  return Prec.high(keymap.of([
+    { key: "Ctrl-i", run: wrapIn("textit") },
+    { key: "Ctrl-b", run: wrapIn("textbf") },
+  ]));
+}
+
 /** What an editor does when its text changes or the user saves from inside it. */
 export interface EditorHooks { onChange(): void; onSave(): void; }
 
@@ -374,6 +414,7 @@ export function createEditorState(doc: string, path: string, hooks: EditorHooks 
       spellExtension(path),
       mathPreview(path),
       texAssist(path),
+      texFormatting(path),
       aiSuggestions(path),
       trackExtension(path),
       notesExtension(path),

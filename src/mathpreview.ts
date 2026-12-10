@@ -1,9 +1,10 @@
 // Live maths preview: while the cursor is inside a formula, the rendered formula floats
 // beside it, so the equation can be read without compiling.
-import { EditorState, Extension, StateField } from "@codemirror/state";
-import { showTooltip, Tooltip } from "@codemirror/view";
+import { EditorState, Extension, StateEffect, StateField } from "@codemirror/state";
+import { keymap, showTooltip, Tooltip } from "@codemirror/view";
 import katex from "katex";
 import "katex/dist/katex.min.css";
+import { editorPrefs } from "./editor";
 
 /** Turned on and off from settings. */
 export const mathPrefs = { on: true };
@@ -83,23 +84,39 @@ function tooltipFor(state: EditorState): Tooltip | null {
   };
 }
 
-interface Shown { key: string; tooltip: Tooltip | null; }
+/** `dismissed`: Escape closed the preview of this formula; it comes back once the formula changes. */
+interface Shown { key: string; tooltip: Tooltip | null; dismissed: boolean; }
+
+const dismiss = StateEffect.define<null>();
 
 const field = StateField.define<Shown>({
-  create: (state) => ({ key: "", tooltip: tooltipFor(state) }),
+  create: (state) => ({ key: "", tooltip: tooltipFor(state), dismissed: false }),
   update(value, tr) {
     const tooltip = tooltipFor(tr.state);
-    if (!tooltip) return value.tooltip ? { key: "", tooltip: null } : value;
+    if (!tooltip) return value.tooltip || value.key ? { key: "", tooltip: null, dismissed: false } : value;
     // Keep the same tooltip while the formula is unchanged, so it doesn't flicker as the cursor moves.
     const key = `${tooltip.pos}:${tooltip.end}:${tr.state.sliceDoc(tooltip.pos, tooltip.end)}`;
-    return key === value.key ? value : { key, tooltip };
+    if (tr.effects.some((e) => e.is(dismiss))) return { key, tooltip: null, dismissed: true };
+    if (key === value.key) return value;
+    return { key, tooltip, dismissed: false };
   },
   provide: (f) => showTooltip.from(f, (shown) => shown.tooltip),
 });
 
+// Escape closes the preview. Open completion lists close first (their keymap comes earlier), and
+// in Vim the key still goes on to leave insert mode.
+const closeOnEscape = keymap.of([{
+  key: "Escape",
+  run: (view) => {
+    if (!view.state.field(field).tooltip) return false;
+    view.dispatch({ effects: dismiss.of(null) });
+    return !editorPrefs.vim;
+  },
+}]);
+
 /** Maths preview for a file, or nothing if it isn't LaTeX. */
 export function mathPreview(path: string): Extension {
-  return path.endsWith(".tex") ? field : [];
+  return path.endsWith(".tex") ? [field, closeOnEscape] : [];
 }
 
 /** A formula as HTML, for places outside the editor (the symbol palette). */

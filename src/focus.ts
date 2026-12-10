@@ -74,7 +74,8 @@ export function focusChanged() {
 
 function leaveOnEscape(e: KeyboardEvent) {
   // Escape belongs to Vim and to open completion lists first
-  if (e.key !== "Escape" || editorPrefs.vim || document.querySelector(".cm-tooltip-autocomplete")) return;
+  // (and to whatever already used it, like closing the equation preview)
+  if (e.key !== "Escape" || e.defaultPrevented || editorPrefs.vim || document.querySelector(".cm-tooltip-autocomplete")) return;
   toggleFocus(false);
 }
 
