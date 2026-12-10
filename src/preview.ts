@@ -287,10 +287,45 @@ export function pdfSelection(): { text: string; page: number } | null {
   return { text: range.toString().replace(/\s+/g, " ").trim(), page };
 }
 
+/** Where a highlight starts: its page, a point inside its first line in PDF points, and its text. */
+interface PdfHighlight { page: number; x: number; y: number; text: string; }
+
+/** The line boxes of a range, without the page-sized boxes WebKit adds for the layers it crosses. */
+function lineRects(range: Range): DOMRect[] {
+  return [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0 && r.height < 80);
+}
+
+function highlightOf(range: Range): PdfHighlight | null {
+  const first = lineRects(range)[0];
+  if (!first) return null;
+  const x = first.left + 2;
+  const y = first.top + first.height / 2;
+  // The page under the start of the highlight: the selection itself may begin in a wrapper
+  // around the pages rather than in a word, so go by position.
+  const sheet = [...box.querySelectorAll<HTMLElement>(".pdf-page")].find((p) => {
+    const r = p.getBoundingClientRect();
+    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  });
+  if (!sheet) return null;
+  const rect = sheet.getBoundingClientRect();
+  const pointsPerPixel = Number(sheet.dataset.w) / rect.width;
+  return {
+    page: Number(sheet.dataset.page),
+    x: (x - rect.left) * pointsPerPixel,
+    y: (y - rect.top) * pointsPerPixel,
+    text: range.toString(),
+  };
+}
+
+// Taken as the button is pressed: by the time the click arrives the selection can be gone
+// (WebKit may clear it), so the jump works from this copy.
+let pressedHighlight: PdfHighlight | null = null;
+
 // The button follows the highlighted text while scrolling.
 function placeGoto() {
-  const rects = selectionInPdf()?.getClientRects();
-  const last = rects?.[rects.length - 1];
+  const range = selectionInPdf();
+  const rects = range ? lineRects(range) : [];
+  const last = rects[rects.length - 1];
   if (!last) {
     gotoBtn.hidden = true;
     return;
@@ -341,20 +376,16 @@ function selectInSource(text: string, line: number) {
 /** Jump to the source of the text highlighted in the PDF. */
 export async function goToSelectionSource() {
   const range = selectionInPdf();
-  const first = range?.getClientRects()[0];
-  const sheet = (range?.startContainer.parentElement ?? null)?.closest<HTMLElement>(".pdf-page");
-  if (!range || !first || !sheet || !root || !lastPdf) return;
-  const text = range.toString();
-  const rect = sheet.getBoundingClientRect();
-  const pointsPerPixel = Number(sheet.dataset.w) / rect.width;
+  const highlight = (range && highlightOf(range)) ?? pressedHighlight;
+  pressedHighlight = null;
+  if (!root || !lastPdf) return;
+  if (!highlight) {
+    setStatus("Highlight some text in the PDF first.", "err");
+    return;
+  }
+  const { page, x, y, text } = highlight;
   try {
-    const spot = await invoke<SourceSpot>("synctex_edit", {
-      root,
-      pdf: lastPdf,
-      page: Number(sheet.dataset.page),
-      x: (first.left + 2 - rect.left) * pointsPerPixel,
-      y: (first.top + first.height / 2 - rect.top) * pointsPerPixel,
-    });
+    const spot = await invoke<SourceSpot>("synctex_edit", { root, pdf: lastPdf, page, x, y });
     await revealLine(spot.file, spot.line);
     selectInSource(text, spot.line);
     gotoBtn.hidden = true;
@@ -363,7 +394,11 @@ export async function goToSelectionSource() {
   }
 }
 
-gotoBtn.addEventListener("mousedown", (e) => e.preventDefault()); // keep the highlight while clicking
+gotoBtn.addEventListener("mousedown", (e) => {
+  e.preventDefault(); // keep the highlight while clicking
+  const range = selectionInPdf();
+  pressedHighlight = range && highlightOf(range);
+});
 gotoBtn.onclick = goToSelectionSource;
 
 export const canShowInPdf = () => hasPdf() && !!current?.endsWith(".tex") && !$("editor").hidden;
