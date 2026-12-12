@@ -442,6 +442,13 @@ fn run_tex(root_dir: &Path, input: &str, outdir: &str, synctex: bool) -> Result<
         c.args(["-pdf", "-interaction=nonstopmode", "-halt-on-error", "-file-line-error", &format!("-outdir={outdir}")]);
         if synctex {
             c.arg("-synctex=1");
+            // latexmk skips TeX when the PDF looks up to date, so a PDF built without SyncTeX
+            // (by another tool, or before) would never get one: force a rebuild until it has.
+            let stem = Path::new(input).file_stem().unwrap_or_default().to_string_lossy();
+            let dir = root_dir.join(outdir);
+            if !dir.join(format!("{stem}.synctex.gz")).is_file() && !dir.join(format!("{stem}.synctex")).is_file() {
+                c.arg("-g");
+            }
         }
         c.arg(input);
         ("latexmk", c)
